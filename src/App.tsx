@@ -72,6 +72,7 @@ export default function App() {
     save({ ...data, subjects: [...data.subjects, { id: uid(), name: name.trim(), color: colors[data.subjects.length % colors.length] }] })
     setModal(null); notify('Przedmiot dodany do planu.')
   }
+  
   function addExam(subjectId: string, title: string, date: string, type: Exam['type']) {
     if (!title.trim()) return
     save({ ...data, exams: [...data.exams, { id: uid(), subjectId, title: title.trim(), date, type }] })
