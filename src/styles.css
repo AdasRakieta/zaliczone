@@ -146,3 +146,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(min-width:761px) and (max-width:1050px){.summary-card.progress-summary{display:block;grid-column:1/-1}}
 @media(max-width:760px){.subject-entry+.subject-entry{border-left:0;border-top:1px solid #dcd7cb}.mobile-subject-delete{display:grid;flex:0 0 40px;width:40px;height:40px;margin-right:8px}}
 @media(max-width:760px){.brand{margin:0}.topbar{position:static}}
+.row-delete{width:27px;height:27px;flex:0 0 auto;border:0;border-radius:2px;background:transparent;color:#9d988c;display:grid;place-items:center;opacity:0;padding:0;transition:opacity .15s,color .15s,background .15s}
+.task-row:hover .row-delete,.exam-row:hover .row-delete,.row-delete:focus-visible{opacity:1}
+.row-delete:hover{color:#9e4c39;background:#efe9de}
+@media(max-width:760px){.row-delete{opacity:1;width:32px;height:32px}}

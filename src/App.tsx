@@ -90,6 +90,14 @@ export default function App() {
   function toggleTask(taskId: string) {
     save({ ...data, tasks: data.tasks.map((task) => task.id === taskId ? { ...task, done: !task.done } : task) })
   }
+  function deleteTask(taskId: string) {
+    save({ ...data, tasks: data.tasks.filter((task) => task.id !== taskId) })
+    notify('Zadanie usunięte.')
+  }
+  function deleteExam(examId: string) {
+    save({ ...data, exams: data.exams.filter((exam) => exam.id !== examId) })
+    notify('Termin usunięty.')
+  }
   function deleteSubject(subjectId: string) {
     const subject = subjects.get(subjectId)
     if (!subject) return
@@ -151,11 +159,11 @@ export default function App() {
         <section className="section-heading"><div><p className="eyebrow">NAJBLIŻSZE KROKI</p><h2>Plan nauki</h2></div><div className="heading-actions"><label className="filter-select"><span className="sr-only">Filtruj plan po przedmiocie</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Wszystkie przedmioty</option>{data.subjects.map((subject) => <option value={subject.id} key={subject.id}>{subject.name}</option>)}</select><ChevronDown size={15}/></label><button className="primary-button" onClick={() => openEntry('task')}><Plus size={16}/> Dodaj zadanie</button></div></section>
         <section className="planner-grid">
           <article className="panel task-panel"><div className="panel-heading"><div><h3>Zadania do nauki</h3><p>Jeden krok na raz, bez presji.</p></div><span className="panel-badge">{tasks.length}</span></div>
-            {tasks.length ? <div className="task-list">{tasks.map((task) => <TaskRow key={task.id} task={task} subject={subjects.get(task.subjectId)} onToggle={() => toggleTask(task.id)} />)}</div> : <EmptyState icon={<CheckCheck size={19}/>} title="Tu pojawią się Twoje zadania" text={data.subjects.length ? 'Dodaj mały krok, od którego zaczniesz naukę.' : 'Najpierw dodaj przedmiot, a potem zaplanuj powtórkę.'} action="Dodaj zadanie" onClick={() => setModal(data.subjects.length ? 'task' : 'subject')} />}
+            {tasks.length ? <div className="task-list">{tasks.map((task) => <TaskRow key={task.id} task={task} subject={subjects.get(task.subjectId)} onToggle={() => toggleTask(task.id)} onDelete={() => deleteTask(task.id)} />)}</div> : <EmptyState icon={<CheckCheck size={19}/>} title="Tu pojawią się Twoje zadania" text={data.subjects.length ? 'Dodaj mały krok, od którego zaczniesz naukę.' : 'Najpierw dodaj przedmiot, a potem zaplanuj powtórkę.'} action="Dodaj zadanie" onClick={() => setModal(data.subjects.length ? 'task' : 'subject')} />}
             <button className="panel-link" onClick={() => openEntry('task')}>+ Dodaj kolejny krok</button>
           </article>
           <article className="panel dates-panel"><div className="panel-heading"><div><h3>Terminy zaliczeń</h3><p>Wiesz, ile masz jeszcze czasu.</p></div><button className="icon-button" aria-label="Dodaj termin" onClick={() => openEntry('exam')}><Plus size={17}/></button></div>
-            {exams.length ? <div className="exam-list">{exams.map((exam) => <ExamRow key={exam.id} exam={exam} subject={subjects.get(exam.subjectId)} />)}</div> : <EmptyState icon={<CalendarDays size={19}/>} title="Kalendarz czeka na terminy" text="Dodaj datę zaliczenia, aby widzieć ją w swoim planie." action="Dodaj termin" onClick={() => setModal(data.subjects.length ? 'exam' : 'subject')} />}
+            {exams.length ? <div className="exam-list">{exams.map((exam) => <ExamRow key={exam.id} exam={exam} subject={subjects.get(exam.subjectId)} onDelete={() => deleteExam(exam.id)} />)}</div> : <EmptyState icon={<CalendarDays size={19}/>} title="Kalendarz czeka na terminy" text="Dodaj datę zaliczenia, aby widzieć ją w swoim planie." action="Dodaj termin" onClick={() => setModal(data.subjects.length ? 'exam' : 'subject')} />}
             <button className="panel-link" onClick={() => openEntry('exam')}>+ Dodaj termin</button>
           </article>
         </section>
@@ -178,13 +186,13 @@ export default function App() {
   </main>
 }
 
-function TaskRow({ task, subject, onToggle }: { task: StudyTask; subject?: Subject; onToggle: () => void }) {
+function TaskRow({ task, subject, onToggle, onDelete }: { task: StudyTask; subject?: Subject; onToggle: () => void; onDelete: () => void }) {
   const gap = dayGap(task.dueDate)
-  return <div className={'task-row ' + (task.done ? 'is-done' : '')}><button className={'check-control ' + (task.done ? 'checked' : '')} aria-label={task.done ? 'Oznacz jako niewykonane: ' + task.title : 'Oznacz jako wykonane: ' + task.title} onClick={onToggle}>{task.done && <Check size={14}/>}</button><div className="task-main"><strong>{task.title}</strong><span><i style={{background: subject?.color}}/>{subject?.name}</span></div><span className={'due-pill ' + (gap < 0 && !task.done ? 'overdue' : '')}>{task.done ? 'Gotowe' : gap === 0 ? 'Dziś' : gap === 1 ? 'Jutro' : gap < 0 ? Math.abs(gap) + ' d po terminie' : formatDate(task.dueDate)}</span></div>
+  return <div className={'task-row ' + (task.done ? 'is-done' : '')}><button className={'check-control ' + (task.done ? 'checked' : '')} aria-label={task.done ? 'Oznacz jako niewykonane: ' + task.title : 'Oznacz jako wykonane: ' + task.title} onClick={onToggle}>{task.done && <Check size={14}/>}</button><div className="task-main"><strong>{task.title}</strong><span><i style={{background: subject?.color}}/>{subject?.name}</span></div><span className={'due-pill ' + (gap < 0 && !task.done ? 'overdue' : '')}>{task.done ? 'Gotowe' : gap === 0 ? 'Dziś' : gap === 1 ? 'Jutro' : gap < 0 ? Math.abs(gap) + ' d po terminie' : formatDate(task.dueDate)}</span><button className="row-delete" title="Usuń zadanie" aria-label={'Usuń zadanie: ' + task.title} onClick={onDelete}><Trash2 size={14}/></button></div>
 }
-function ExamRow({ exam, subject }: { exam: Exam; subject?: Subject }) {
+function ExamRow({ exam, subject, onDelete }: { exam: Exam; subject?: Subject; onDelete: () => void }) {
   const gap = dayGap(exam.date)
-  return <div className="exam-row"><div className="date-tile"><strong>{formatDay(exam.date)}</strong><span>{formatMonthShort(exam.date)}</span></div><div className="exam-main"><strong>{exam.title}</strong><span><i style={{background: subject?.color}}/>{subject?.name} · {exam.type}</span></div><span className="countdown">{formatCountdown(gap)}</span></div>
+  return <div className="exam-row"><div className="date-tile"><strong>{formatDay(exam.date)}</strong><span>{formatMonthShort(exam.date)}</span></div><div className="exam-main"><strong>{exam.title}</strong><span><i style={{background: subject?.color}}/>{subject?.name} · {exam.type}</span></div><span className="countdown">{formatCountdown(gap)}</span><button className="row-delete" title="Usuń termin" aria-label={'Usuń termin: ' + exam.title} onClick={onDelete}><Trash2 size={14}/></button></div>
 }
 function EmptyState({ icon, title, text, action, onClick }: { icon: React.ReactNode; title: string; text: string; action: string; onClick: () => void }) {
   return <div className="empty-state"><span>{icon}</span><strong>{title}</strong><p>{text}</p><button onClick={onClick}>{action} <ArrowRight size={14}/></button></div>

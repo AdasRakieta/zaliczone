@@ -104,4 +104,20 @@ describe('bezpieczne zmiany planu i własne okna', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Wyczyść plan' }))
     expect(screen.getByText('Twój semestr zaczyna się tutaj.')).toBeInTheDocument()
   })
+
+  it('pozwala usunąć pojedyncze zadanie i termin bez usuwania przedmiotu', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(screen.getByRole('button', { name: 'Usuń zadanie: Optyka' }))
+    expect(screen.queryByText('Optyka')).not.toBeInTheDocument()
+    expect(screen.getByText('Zadanie usunięte.')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toEqual([])
+    expect(JSON.parse(localStorage.getItem(storageKey)!).subjects).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Usuń termin: Zaliczenie' }))
+    expect(screen.queryByText('Zaliczenie')).not.toBeInTheDocument()
+    expect(screen.getByText('Termin usunięty.')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(storageKey)!).exams).toEqual([])
+    expect(JSON.parse(localStorage.getItem(storageKey)!).subjects).toHaveLength(1)
+  })
 })
