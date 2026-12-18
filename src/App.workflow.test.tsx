@@ -104,4 +104,52 @@ describe('bezpieczne zmiany planu i własne okna', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Wyczyść plan' }))
     expect(screen.getByText('Twój semestr zaczyna się tutaj.')).toBeInTheDocument()
   })
+
+  it('pozwala usunąć pojedyncze zadanie i termin bez usuwania przedmiotu', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(screen.getByRole('button', { name: 'Usuń zadanie: Optyka' }))
+    expect(screen.queryByText('Optyka')).not.toBeInTheDocument()
+    expect(screen.getByText('Zadanie usunięte.')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toEqual([])
+    expect(JSON.parse(localStorage.getItem(storageKey)!).subjects).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Usuń termin: Zaliczenie' }))
+    expect(screen.queryByText('Zaliczenie')).not.toBeInTheDocument()
+    expect(screen.getByText('Termin usunięty.')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(storageKey)!).exams).toEqual([])
+    expect(JSON.parse(localStorage.getItem(storageKey)!).subjects).toHaveLength(1)
+  })
+
+  it('domyślnie wybiera aktywny przedmiot w dialogu, resetuje filtr i ukrywa gotowe zadania', async () => {
+    const user = userEvent.setup()
+    const multi: PlannerData = {
+      version: 1,
+      subjects: [
+        { id: 's1', name: 'Fizyka', color: '#6d8f68' },
+        { id: 's2', name: 'Historia', color: '#8183b7' },
+      ],
+      tasks: [
+        { id: 't1', subjectId: 's1', title: 'Optyka', dueDate: '2026-11-01', done: true },
+        { id: 't2', subjectId: 's2', title: 'Daty', dueDate: '2026-11-02', done: false },
+      ],
+      exams: [],
+    }
+    localStorage.setItem(storageKey, JSON.stringify(multi))
+    render(<App />)
+
+    await user.selectOptions(screen.getByLabelText('Filtruj plan po przedmiocie'), 's2')
+    expect(screen.queryByText('Optyka')).not.toBeInTheDocument()
+    await user.click(within(document.querySelector('.heading-actions') as HTMLElement).getByRole('button', { name: 'Dodaj zadanie' }))
+    expect(screen.getByLabelText('Przedmiot')).toHaveValue('s2')
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('button', { name: /Mój plan/i }))
+    expect(screen.getByText('Optyka')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ukryj gotowe' }))
+    expect(screen.queryByText('Optyka')).not.toBeInTheDocument()
+    expect(screen.getByText('Daty')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pokaż gotowe' }))
+    expect(screen.getByText('Optyka')).toBeInTheDocument()
+  })
 })
