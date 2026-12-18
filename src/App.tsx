@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownToLine, ArrowRight, BookOpen, CalendarDays, Check, CheckCheck, ChevronDown, CircleHelp, GraduationCap, Plus, RotateCcw, Sparkles, Trash2, Upload, X } from './components/Icons'
 import { emptyData, parsePlannerData, readData, storageKey, type Exam, type PlannerData, type StudyTask, type Subject } from './types'
 import { ConfirmDialog, Modal, type Confirmation } from './components/Modal'
-import { calendarDaysBetween } from './dates'
+import { calendarDaysBetween, formatCountdown, formatDate, formatDay, formatMonthShort, pluralizePl } from './dates'
 
 const colors = ['#6d8f68', '#c9855d', '#8183b7', '#d0a944', '#5d99a1', '#b86d80']
 const today = () => {
@@ -11,7 +11,6 @@ const today = () => {
   return local.toISOString().slice(0, 10)
 }
 const uid = () => crypto.randomUUID()
-const formatDate = (date: string) => new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long' }).format(new Date(date + 'T12:00:00'))
 const dayGap = (date: string) => calendarDaysBetween(date, today())
 
 function seedData(): PlannerData {
@@ -49,8 +48,14 @@ export default function App() {
   const [showDemo, setShowDemo] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
+  const toastTimer = useRef<number | null>(null)
   const save = (next: PlannerData) => { setData(next); localStorage.setItem(storageKey, JSON.stringify(next)) }
-  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800) }
+  const notify = (message: string) => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    setToast(message)
+    toastTimer.current = window.setTimeout(() => { setToast(''); toastTimer.current = null }, 2800)
+  }
+  useEffect(() => () => { if (toastTimer.current !== null) window.clearTimeout(toastTimer.current) }, [])
   const subjects = useMemo(() => new Map(data.subjects.map((subject) => [subject.id, subject])), [data.subjects])
   const exams = useMemo(() => data.exams.filter((exam) => filter === 'all' || exam.subjectId === filter).sort((a, b) => a.date.localeCompare(b.date)), [data.exams, filter])
   const tasks = useMemo(() => data.tasks.filter((task) => filter === 'all' || task.subjectId === filter).sort((a, b) => a.dueDate.localeCompare(b.dueDate)), [data.tasks, filter])
@@ -140,7 +145,7 @@ export default function App() {
         <section className="welcome"><div><p className="eyebrow">{dateLabel}</p><h1>Nie wszystko<br/><span>naraz.</span></h1><p className="welcome-copy">Zbierz terminy i małe kroki w jednym miejscu.<br/>Reszta może poczekać.</p></div><div className="welcome-art" aria-hidden="true"><svg viewBox="0 0 250 180" role="presentation"><path d="M34 37c27-11 53-8 78 9v104c-25-18-51-21-78-9z"/><path d="M112 46c25-17 52-20 80-9v104c-28-12-55-9-80 9z"/><path d="M112 47v104M48 60c15-4 30-2 43 4m-43 9c15-4 30-2 43 4m-43 9c15-4 30-2 43 4m49-22c14-6 30-7 46-3m-46 13c14-6 30-7 46-3m-46 13c14-6 30-7 46-3"/><path className="ink-mark" d="m175 28 5 8 10-13"/><path className="ink-mark" d="m41 25 5 4 7-8"/><path className="book-line" d="M25 150c26-12 55-8 87 10 31-18 62-22 91-10"/><path className="book-line" d="m197 55 15-3m-8 12 14 5"/></svg><span className="art-note">zaczynamy od jednego</span></div></section>
         <section className="summary-grid" aria-label="Podsumowanie planu">
           <article className="summary-card exam-summary"><div className="summary-top"><span className="summary-icon peach"><CalendarDays size={17}/></span><span className="card-kicker">NAJBLIŻSZE ZALICZENIE</span></div>{upcoming ? <><strong className="summary-number">{formatDate(upcoming.date)}</strong><span className="summary-foot"><i style={{background: subjects.get(upcoming.subjectId)?.color}}/>{subjects.get(upcoming.subjectId)?.name} · {upcoming.type}</span></> : <><strong className="summary-number">Brak terminów</strong><span className="summary-foot">Dodaj pierwsze zaliczenie</span></>}</article>
-          <article className="summary-card task-summary"><div className="summary-top"><span className="summary-icon green"><CheckCheck size={17}/></span><span className="card-kicker">DO ZROBIENIA</span></div><strong className="summary-number">{unfinished} <small>{unfinished === 1 ? 'zadanie' : 'zadań'}</small></strong><span className="summary-foot">{data.tasks.length ? doneCount + ' z ' + data.tasks.length + ' kroków za Tobą' : 'Dodaj zadanie do nauki'}</span></article>
+          <article className="summary-card task-summary"><div className="summary-top"><span className="summary-icon green"><CheckCheck size={17}/></span><span className="card-kicker">DO ZROBIENIA</span></div><strong className="summary-number">{unfinished} <small>{pluralizePl(unfinished, 'zadanie', 'zadania', 'zadań')}</small></strong><span className="summary-foot">{data.tasks.length ? doneCount + ' z ' + data.tasks.length + ' kroków za Tobą' : 'Dodaj zadanie do nauki'}</span></article>
           <article className="summary-card progress-summary"><div className="summary-top"><span className="summary-icon lilac"><Sparkles size={17}/></span><span className="card-kicker">TWÓJ POSTĘP</span></div><strong className="summary-number">{progress}<small>%</small></strong><div className="progress-track"><span style={{width: progress + '%'}}/></div></article>
         </section>
         <section className="section-heading"><div><p className="eyebrow">NAJBLIŻSZE KROKI</p><h2>Plan nauki</h2></div><div className="heading-actions"><label className="filter-select"><span className="sr-only">Filtruj plan po przedmiocie</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Wszystkie przedmioty</option>{data.subjects.map((subject) => <option value={subject.id} key={subject.id}>{subject.name}</option>)}</select><ChevronDown size={15}/></label><button className="primary-button" onClick={() => openEntry('task')}><Plus size={16}/> Dodaj zadanie</button></div></section>
@@ -159,7 +164,7 @@ export default function App() {
             const total = data.tasks.filter((task) => task.subjectId === subject.id).length
             const complete = data.tasks.filter((task) => task.subjectId === subject.id && task.done).length
             const examCount = data.exams.filter((exam) => exam.subjectId === subject.id).length
-            return <div className="subject-entry" key={subject.id}><button className="subject-card" onClick={() => setFilter(filter === subject.id ? 'all' : subject.id)}><span className="subject-color" style={{background: subject.color}}/><span className="subject-card-content"><strong>{subject.name}</strong><small>{examCount} {examCount === 1 ? 'termin' : 'terminów'} · {complete}/{total} zadań</small></span><ArrowRight size={16}/></button><button className="icon-button mobile-subject-delete" aria-label={'Usuń ' + subject.name} onClick={() => deleteSubject(subject.id)}><Trash2 size={15}/></button></div>
+            return <div className="subject-entry" key={subject.id}><button className="subject-card" onClick={() => setFilter(filter === subject.id ? 'all' : subject.id)}><span className="subject-color" style={{background: subject.color}}/><span className="subject-card-content"><strong>{subject.name}</strong><small>{examCount} {pluralizePl(examCount, 'termin', 'terminy', 'terminów')} · {complete}/{total} zadań</small></span><ArrowRight size={16}/></button><button className="icon-button mobile-subject-delete" aria-label={'Usuń ' + subject.name} onClick={() => deleteSubject(subject.id)}><Trash2 size={15}/></button></div>
           })}</div> : <div className="subject-empty"><p>Twój semestr zaczyna się tutaj.</p><button onClick={() => setModal('subject')}><Plus size={15}/> Dodaj pierwszy przedmiot</button></div>}
         </section>
         <footer className="page-footer"><span>Zaliczone<span className="brand-dot">.</span> <span>Twój plan należy do Ciebie.</span></span><div><button onClick={exportData}><ArrowDownToLine size={14}/> Pobierz kopię</button><button onClick={() => importRef.current?.click()}><Upload size={14}/> Przywróć kopię</button><button onClick={loadDemo}><Sparkles size={14}/> Dane przykładowe</button><button onClick={resetPlan}><RotateCcw size={14}/> Wyczyść plan</button></div></footer>
@@ -179,7 +184,7 @@ function TaskRow({ task, subject, onToggle }: { task: StudyTask; subject?: Subje
 }
 function ExamRow({ exam, subject }: { exam: Exam; subject?: Subject }) {
   const gap = dayGap(exam.date)
-  return <div className="exam-row"><div className="date-tile"><strong>{new Intl.DateTimeFormat('pl-PL', { day: '2-digit' }).format(new Date(exam.date + 'T12:00:00'))}</strong><span>{new Intl.DateTimeFormat('pl-PL', { month: 'short' }).format(new Date(exam.date + 'T12:00:00')).replace('.', '')}</span></div><div className="exam-main"><strong>{exam.title}</strong><span><i style={{background: subject?.color}}/>{subject?.name} · {exam.type}</span></div><span className="countdown">{gap < 0 ? 'minęło' : gap === 0 ? 'dziś' : 'za ' + gap + ' dni'}</span></div>
+  return <div className="exam-row"><div className="date-tile"><strong>{formatDay(exam.date)}</strong><span>{formatMonthShort(exam.date)}</span></div><div className="exam-main"><strong>{exam.title}</strong><span><i style={{background: subject?.color}}/>{subject?.name} · {exam.type}</span></div><span className="countdown">{formatCountdown(gap)}</span></div>
 }
 function EmptyState({ icon, title, text, action, onClick }: { icon: React.ReactNode; title: string; text: string; action: string; onClick: () => void }) {
   return <div className="empty-state"><span>{icon}</span><strong>{title}</strong><p>{text}</p><button onClick={onClick}>{action} <ArrowRight size={14}/></button></div>
