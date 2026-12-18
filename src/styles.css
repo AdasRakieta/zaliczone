@@ -150,3 +150,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .task-row:hover .row-delete,.exam-row:hover .row-delete,.row-delete:focus-visible{opacity:1}
 .row-delete:hover{color:#9e4c39;background:#efe9de}
 @media(max-width:760px){.row-delete{opacity:1;width:32px;height:32px}}
+.panel-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.task-filter-toggle{border:1px solid #dcd7cb;border-radius:2px;background:transparent;color:#68665b;font-size:10px;font-weight:600;padding:4px 8px;white-space:nowrap}
+.task-filter-toggle:hover,.task-filter-toggle[aria-pressed="true"]{background:#e9e6dc;border-color:#c8c2b5;color:#394637}

@@ -43,6 +43,7 @@ function seedData(): PlannerData {
 export default function App() {
   const [data, setData] = useState<PlannerData>(readData)
   const [filter, setFilter] = useState('all')
+  const [hideDone, setHideDone] = useState(false)
   const [modal, setModal] = useState<'subject' | 'exam' | 'task' | 'help' | null>(null)
   const [toast, setToast] = useState('')
   const [showDemo, setShowDemo] = useState(false)
@@ -59,6 +60,8 @@ export default function App() {
   const subjects = useMemo(() => new Map(data.subjects.map((subject) => [subject.id, subject])), [data.subjects])
   const exams = useMemo(() => data.exams.filter((exam) => filter === 'all' || exam.subjectId === filter).sort((a, b) => a.date.localeCompare(b.date)), [data.exams, filter])
   const tasks = useMemo(() => data.tasks.filter((task) => filter === 'all' || task.subjectId === filter).sort((a, b) => a.dueDate.localeCompare(b.dueDate)), [data.tasks, filter])
+  const completedInView = tasks.filter((task) => task.done).length
+  const visibleTasks = hideDone ? tasks.filter((task) => !task.done) : tasks
   const upcoming = exams.find((exam) => exam.date >= today())
   const unfinished = tasks.filter((task) => !task.done).length
   const doneCount = data.tasks.filter((task) => task.done).length
@@ -138,7 +141,7 @@ export default function App() {
     <aside className="sidebar">
       <a className="brand" href="#start" aria-label="Zaliczone — strona główna"><span className="brand-mark"><GraduationCap size={21} /></span><span>Zaliczone<span className="brand-dot">.</span><small>TWÓJ PLAN NA SEMESTR</small></span></a>
       <div className="side-label">PRZESTRZEŃ</div>
-      <button className="nav-item active"><BookOpen size={17} /> Mój plan <span className="nav-count">{unfinished}</span></button>
+      <button className={'nav-item ' + (filter === 'all' ? 'active' : '')} onClick={() => setFilter('all')}><BookOpen size={17} /> Mój plan <span className="nav-count">{unfinished}</span></button>
       <div className="side-label subject-label">PRZEDMIOTY <button className="icon-button small" aria-label="Dodaj przedmiot" onClick={() => setModal('subject')}><Plus size={15} /></button></div>
       <div className="subject-list">
         {data.subjects.map((subject) => <div className="subject-row" key={subject.id}><button className={'subject-filter ' + (filter === subject.id ? 'selected' : '')} onClick={() => setFilter(filter === subject.id ? 'all' : subject.id)}><i style={{ background: subject.color }} />{subject.name}</button><button className="delete-subject" title="Usuń przedmiot" aria-label={'Usuń przedmiot ' + subject.name} onClick={() => deleteSubject(subject.id)}><Trash2 size={13} /></button></div>)}
@@ -158,8 +161,8 @@ export default function App() {
         </section>
         <section className="section-heading"><div><p className="eyebrow">NAJBLIŻSZE KROKI</p><h2>Plan nauki</h2></div><div className="heading-actions"><label className="filter-select"><span className="sr-only">Filtruj plan po przedmiocie</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Wszystkie przedmioty</option>{data.subjects.map((subject) => <option value={subject.id} key={subject.id}>{subject.name}</option>)}</select><ChevronDown size={15}/></label><button className="primary-button" onClick={() => openEntry('task')}><Plus size={16}/> Dodaj zadanie</button></div></section>
         <section className="planner-grid">
-          <article className="panel task-panel"><div className="panel-heading"><div><h3>Zadania do nauki</h3><p>Jeden krok na raz, bez presji.</p></div><span className="panel-badge">{tasks.length}</span></div>
-            {tasks.length ? <div className="task-list">{tasks.map((task) => <TaskRow key={task.id} task={task} subject={subjects.get(task.subjectId)} onToggle={() => toggleTask(task.id)} onDelete={() => deleteTask(task.id)} />)}</div> : <EmptyState icon={<CheckCheck size={19}/>} title="Tu pojawią się Twoje zadania" text={data.subjects.length ? 'Dodaj mały krok, od którego zaczniesz naukę.' : 'Najpierw dodaj przedmiot, a potem zaplanuj powtórkę.'} action="Dodaj zadanie" onClick={() => setModal(data.subjects.length ? 'task' : 'subject')} />}
+          <article className="panel task-panel"><div className="panel-heading"><div><h3>Zadania do nauki</h3><p>Jeden krok na raz, bez presji.</p></div><div className="panel-actions">{(completedInView > 0 || hideDone) && <button className="task-filter-toggle" aria-pressed={hideDone} onClick={() => setHideDone((current) => !current)}>{hideDone ? 'Pokaż gotowe' : 'Ukryj gotowe'}</button>}<span className="panel-badge">{visibleTasks.length}</span></div></div>
+            {visibleTasks.length ? <div className="task-list">{visibleTasks.map((task) => <TaskRow key={task.id} task={task} subject={subjects.get(task.subjectId)} onToggle={() => toggleTask(task.id)} onDelete={() => deleteTask(task.id)} />)}</div> : hideDone && completedInView > 0 ? <EmptyState icon={<CheckCheck size={19}/>} title="Wszystkie zadania gotowe" text="Możesz pokazać ukończone kroki albo dodać nowe zadanie." action="Pokaż gotowe" onClick={() => setHideDone(false)} /> : <EmptyState icon={<CheckCheck size={19}/>} title="Tu pojawią się Twoje zadania" text={data.subjects.length ? 'Dodaj mały krok, od którego zaczniesz naukę.' : 'Najpierw dodaj przedmiot, a potem zaplanuj powtórkę.'} action="Dodaj zadanie" onClick={() => setModal(data.subjects.length ? 'task' : 'subject')} />}
             <button className="panel-link" onClick={() => openEntry('task')}>+ Dodaj kolejny krok</button>
           </article>
           <article className="panel dates-panel"><div className="panel-heading"><div><h3>Terminy zaliczeń</h3><p>Wiesz, ile masz jeszcze czasu.</p></div><button className="icon-button" aria-label="Dodaj termin" onClick={() => openEntry('exam')}><Plus size={17}/></button></div>
@@ -181,7 +184,7 @@ export default function App() {
     <input ref={importRef} type="file" accept="application/json,.json" hidden aria-label="Wybierz kopię planu do importu" onChange={(event) => void importData(event.target.files?.[0])}/>
     {showDemo && <div className="demo-note"><Sparkles size={14}/> Przykładowy plan demonstracyjny <button aria-label="Ukryj informację o przykładzie" onClick={() => setShowDemo(false)}><X size={14}/></button></div>}
     {toast && <div className="toast" role="status">{toast}</div>}
-    {modal && <Dialog kind={modal} subjects={data.subjects} onClose={() => setModal(null)} onSubject={addSubject} onExam={addExam} onTask={addTask}/>}
+    {modal && <Dialog kind={modal} subjects={data.subjects} defaultSubjectId={filter === 'all' ? undefined : filter} onClose={() => setModal(null)} onSubject={addSubject} onExam={addExam} onTask={addTask}/>}
     {confirmation && <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} />}
   </main>
 }
@@ -197,10 +200,10 @@ function ExamRow({ exam, subject, onDelete }: { exam: Exam; subject?: Subject; o
 function EmptyState({ icon, title, text, action, onClick }: { icon: React.ReactNode; title: string; text: string; action: string; onClick: () => void }) {
   return <div className="empty-state"><span>{icon}</span><strong>{title}</strong><p>{text}</p><button onClick={onClick}>{action} <ArrowRight size={14}/></button></div>
 }
-function Dialog({ kind, subjects, onClose, onSubject, onExam, onTask }: { kind: 'subject' | 'exam' | 'task' | 'help'; subjects: Subject[]; onClose: () => void; onSubject: (name: string) => void; onExam: (subjectId: string, title: string, date: string, type: Exam['type']) => void; onTask: (subjectId: string, title: string, date: string) => void }) {
+function Dialog({ kind, subjects, defaultSubjectId, onClose, onSubject, onExam, onTask }: { kind: 'subject' | 'exam' | 'task' | 'help'; subjects: Subject[]; defaultSubjectId?: string; onClose: () => void; onSubject: (name: string) => void; onExam: (subjectId: string, title: string, date: string, type: Exam['type']) => void; onTask: (subjectId: string, title: string, date: string) => void }) {
   const [name, setName] = useState('')
   const [title, setTitle] = useState('')
-  const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? '')
+  const [subjectId, setSubjectId] = useState(defaultSubjectId && subjects.some((subject) => subject.id === defaultSubjectId) ? defaultSubjectId : (subjects[0]?.id ?? ''))
   const [date, setDate] = useState(today())
   const [type, setType] = useState<Exam['type']>('Kolokwium')
   const isSubject = kind === 'subject'; const isExam = kind === 'exam'; const isTask = kind === 'task'
